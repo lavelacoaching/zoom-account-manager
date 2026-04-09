@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Zoom アカウント一覧</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", sans-serif;
+    background: #f0f2f5;
+    color: #1a1a2e;
+    min-height: 100vh;
+    overflow-x: auto;
+  }
+
+  header {
+    background: #c9a84c;
+    padding: 20px 24px;
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    flex-wrap: wrap;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    box-shadow: 0 3px 14px rgba(0,0,0,0.25);
+  }
+
+  .header-title {
+    color: #1a1a2e;
+    font-size: 1.2rem;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    white-space: nowrap;
+  }
+
+  .search-wrap {
+    flex: 1;
+    min-width: 200px;
+    max-width: 400px;
+  }
+
+  #search {
+    width: 100%;
+    background: rgba(255,255,255,0.5);
+    border: 1px solid rgba(0,0,0,0.2);
+    border-radius: 8px;
+    color: #1a1a2e;
+    font-size: 0.9rem;
+    padding: 9px 14px;
+    outline: none;
+    font-family: inherit;
+    transition: border-color 0.2s;
+  }
+
+  #search::placeholder { color: rgba(26,26,46,0.45); }
+  #search:focus { border-color: #1a1a2e; background: #fff; }
+
+  .count-badge {
+    color: rgba(26,26,46,0.7);
+    font-size: 0.8rem;
+    white-space: nowrap;
+  }
+
+  .container {
+    width: 100%;
+    padding: 16px;
+  }
+
+  .accounts-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: max-content;
+  }
+
+  .account-card {
+    background: #fff;
+    border-radius: 10px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.07);
+    display: flex;
+    align-items: center;
+    gap: 0;
+    transition: box-shadow 0.2s;
+    padding: 8px 0;
+  }
+
+  .account-card:hover {
+    box-shadow: 0 4px 16px rgba(0,0,0,0.12);
+  }
+
+  .account-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    background: linear-gradient(135deg, #c9a84c, #e0c06a);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: #1a1a2e;
+    flex-shrink: 0;
+    margin: 0 12px;
+  }
+
+  .field-item {
+    background: #f8f9fb;
+    border-radius: 8px;
+    padding: 6px 10px;
+    flex-shrink: 0;
+  }
+
+  /* 各列の固定幅 */
+  .account-card .field-item:nth-child(2)  { width: 140px; }  /* アカウント名 */
+  .account-card .field-item:nth-child(3)  { width: 220px; }  /* 使用者 */
+  .account-card .field-item:nth-child(4)  { width: 220px; }  /* メール */
+  .account-card .field-item:nth-child(5)  { width: 190px; }  /* パスワード */
+  .account-card .field-item:nth-child(6)  { width: 190px; }  /* AccountID */
+  .account-card .field-item:nth-child(7)  { width: 190px; }  /* ClientID */
+  .account-card .field-item:nth-child(8)  { width: 160px; }  /* ClientSecret */
+  .account-card .field-item:nth-child(9)  { width: 100px; }  /* 契約者 */
+  .account-card .field-item:nth-child(10) { width: 90px;  }  /* Zoom連携 */
+
+  .field-label {
+    font-size: 0.6rem;
+    color: rgba(0,0,0,0.4);
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    margin-bottom: 3px;
+  }
+
+  .field-value-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .field-value {
+    font-size: 0.75rem;
+    color: #1a1a2e;
+    font-weight: 500;
+    flex: 1;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .field-value.masked {
+    letter-spacing: 0.1em;
+    color: rgba(0,0,0,0.3);
+    font-size: 0.8rem;
+  }
+
+  .field-value.revealed {
+    font-family: monospace;
+    font-size: 0.72rem;
+  }
+
+  .icon-btn {
+    background: none;
+    border: 1px solid #e0e0e0;
+    border-radius: 6px;
+    padding: 4px 8px;
+    cursor: pointer;
+    font-size: 0.7rem;
+    color: rgba(0,0,0,0.5);
+    transition: all 0.15s;
+    white-space: nowrap;
+    flex-shrink: 0;
+    font-family: inherit;
+  }
+
+  .icon-btn:hover {
+    background: #f0f0f0;
+    color: #1a1a2e;
+  }
+
+  .icon-btn.copied {
+    background: #e8f5e9;
+    border-color: #81c784;
+    color: #388e3c;
+  }
+
+  .users-list {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 4px;
+    margin-top: 4px;
+  }
+
+  .user-tag {
+    background: rgba(201,168,76,0.12);
+    border: 1px solid rgba(201,168,76,0.25);
+    border-radius: 20px;
+    padding: 3px 10px;
+    font-size: 0.75rem;
+    color: #8a6e2a;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+
+  .loading {
+    text-align: center;
+    padding: 60px 20px;
+    color: rgba(0,0,0,0.4);
+    font-size: 0.9rem;
+  }
+
+  .error {
+    text-align: center;
+    padding: 40px 20px;
+    color: #e05c5c;
+    background: #fff;
+    border-radius: 14px;
+    font-size: 0.9rem;
+  }
+
+  .no-results {
+    text-align: center;
+    padding: 40px;
+    color: rgba(0,0,0,0.35);
+    font-size: 0.9rem;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-title">🔐 Zoom アカウント一覧</div>
+  <div class="search-wrap">
+    <input type="search" id="search" placeholder="アカウント名・使用者・契約者・Zoom連携で検索...">
+  </div>
+  <div class="count-badge" id="count-badge"></div>
+</header>
+
+<div class="container">
+  <div class="accounts-list" id="accounts-list">
+    <div class="loading">データを読み込み中...</div>
+  </div>
+</div>
+
+<script>
+const SHEET_ID = '1haQuN26MwqZ07hJemwJhJyqRQZYg33vF47ZawbrQgTU';
+const GID = '1260803175';
+
+let allAccounts = [];
+
+// Google Sheets gviz/tq エンドポイントからデータ取得（JSONP方式でCORSを回避）
+function fetchSheetData() {
+  return new Promise((resolve, reject) => {
+    const callbackName = 'sheetCallback_' + Date.now();
+    const script = document.createElement('script');
+    const url = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:json;responseHandler:${callbackName}&gid=${GID}`;
+    window[callbackName] = (data) => {
+      delete window[callbackName];
+      document.head.removeChild(script);
+      resolve(data);
+    };
+    script.onerror = () => {
+      delete window[callbackName];
+      reject(new Error('スプレッドシートの読み込みに失敗しました'));
+    };
+    script.src = url;
+    document.head.appendChild(script);
+  });
+}
+
+function parseData(json) {
+  const rows = (json.table || json).rows;
+  return rows.map(row => {
+    const c = row.c;
+    const get = (i) => (c[i] && c[i].v != null) ? String(c[i].v).trim() : '';
+    return {
+      accountNum:   get(0),
+      name:         get(1),
+      email:        get(2),
+      password:     get(3),
+      contractor:   get(4),
+      zoomLinked:   get(5),
+      accountId:    get(6),
+      clientId:     get(7),
+      clientSecret: get(8),
+      users: [get(9), get(10), get(11), get(12)].filter(u => u !== ''),
+    };
+  }).filter(a => a.accountNum !== '');
+}
+
+function copyText(text, btn) {
+  navigator.clipboard.writeText(text).then(() => {
+    const original = btn.textContent;
+    btn.textContent = 'コピー済';
+    btn.classList.add('copied');
+    setTimeout(() => {
+      btn.textContent = original;
+      btn.classList.remove('copied');
+    }, 1800);
+  });
+}
+
+function createField(label, value, opts = {}) {
+  const { masked = false, canReveal = false, canCopy = true } = opts;
+  const item = document.createElement('div');
+  item.className = 'field-item' + (opts.fullWidth ? ' full-width' : '');
+
+  const lbl = document.createElement('div');
+  lbl.className = 'field-label';
+  lbl.textContent = label;
+
+  const row = document.createElement('div');
+  row.className = 'field-value-row';
+
+  const val = document.createElement('div');
+  val.className = 'field-value' + (masked ? ' masked' : '');
+  val.textContent = masked ? '●●●●●●●●' : value;
+
+  row.appendChild(val);
+
+  if (canReveal && masked) {
+    let revealed = false;
+    const eyeBtn = document.createElement('button');
+    eyeBtn.className = 'icon-btn';
+    eyeBtn.textContent = '表示';
+    eyeBtn.onclick = () => {
+      revealed = !revealed;
+      val.textContent = revealed ? value : '●●●●●●●●';
+      val.className = 'field-value' + (revealed ? ' revealed' : ' masked');
+      eyeBtn.textContent = revealed ? '隠す' : '表示';
+    };
+    row.appendChild(eyeBtn);
+  }
+
+  if (canCopy && value) {
+    const copyBtn = document.createElement('button');
+    copyBtn.className = 'icon-btn';
+    copyBtn.textContent = 'コピー';
+    copyBtn.onclick = () => copyText(value, copyBtn);
+    row.appendChild(copyBtn);
+  }
+
+  item.appendChild(lbl);
+  item.appendChild(row);
+  return item;
+}
+
+function createCard(account, index) {
+  const card = document.createElement('div');
+  card.className = 'account-card';
+
+  const icon = document.createElement('div');
+  icon.className = 'account-icon';
+  icon.textContent = account.accountNum || (index + 1);
+  card.appendChild(icon);
+
+  card.appendChild(createField('アカウント名', account.name, { canCopy: false }));
+
+  const usersField = document.createElement('div');
+  usersField.className = 'field-item';
+  const usersLabel = document.createElement('div');
+  usersLabel.className = 'field-label';
+  usersLabel.textContent = '使用者';
+  const tagsList = document.createElement('div');
+  tagsList.className = 'users-list';
+  account.users.forEach(u => {
+    const tag = document.createElement('span');
+    tag.className = 'user-tag';
+    tag.textContent = u;
+    tagsList.appendChild(tag);
+  });
+  usersField.appendChild(usersLabel);
+  usersField.appendChild(tagsList);
+  card.appendChild(usersField);
+
+  card.appendChild(createField('メール', account.email, { canCopy: true }));
+  card.appendChild(createField('パスワード', account.password, { masked: true, canReveal: true, canCopy: true }));
+  card.appendChild(createField('AccountID', account.accountId, { canCopy: true }));
+  card.appendChild(createField('ClientID', account.clientId, { canCopy: true }));
+  card.appendChild(createField('ClientSecret', account.clientSecret, { masked: true, canReveal: false, canCopy: false }));
+  card.appendChild(createField('契約者', account.contractor, { canCopy: false }));
+  card.appendChild(createField('Zoom連携', account.zoomLinked, { canCopy: false }));
+
+  return card;
+}
+
+function renderAccounts(accounts) {
+  const list = document.getElementById('accounts-list');
+  const badge = document.getElementById('count-badge');
+  list.innerHTML = '';
+
+  if (accounts.length === 0) {
+    list.innerHTML = '<div class="no-results">該当するアカウントが見つかりません</div>';
+    badge.textContent = '';
+    return;
+  }
+
+  badge.textContent = `${accounts.length} アカウント`;
+  accounts.forEach((acc, i) => {
+    list.appendChild(createCard(acc, i));
+  });
+}
+
+function filterAccounts(query) {
+  if (!query) return allAccounts;
+  const q = query.toLowerCase();
+  return allAccounts.filter(a => {
+    return (
+      a.accountNum.toLowerCase().includes(q) ||
+      a.name.toLowerCase().includes(q) ||
+      a.contractor.toLowerCase().includes(q) ||
+      a.email.toLowerCase().includes(q) ||
+      a.zoomLinked.toLowerCase().includes(q) ||
+      a.users.some(u => u.toLowerCase().includes(q))
+    );
+  });
+}
+
+// 検索
+document.getElementById('search').addEventListener('input', function() {
+  renderAccounts(filterAccounts(this.value.trim()));
+});
+
+// 初期ロード
+fetchSheetData()
+  .then(data => {
+    allAccounts = parseData(data).sort((a, b) => {
+      const na = parseInt(a.accountNum) || 0;
+      const nb = parseInt(b.accountNum) || 0;
+      return na - nb;
+    });
+    renderAccounts(allAccounts);
+  })
+  .catch(err => {
+    console.error(err);
+    document.getElementById('accounts-list').innerHTML =
+      '<div class="error">データの読み込みに失敗しました。<br>スプレッドシートの共有設定を確認してください。</div>';
+  });
+</script>
+</body>
+</html>
